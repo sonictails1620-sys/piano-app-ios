@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Piano App">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <title>Piano App iOS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      margin: 0;
+      background: #121218;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      background: #1c1c26;
+      border-bottom: 1px solid #2e2e3d;
+    }
+    h1 { font-size: 16px; margin: 0; }
+    select, button {
+      background: #2b2b3b;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    #piano {
+      position: relative;
+      display: flex;
+      flex: 1;
+      padding: 10px;
+      gap: 4px;
+    }
+    .white {
+      flex: 1;
+      background: linear-gradient(to bottom, #fff 0%, #e8e8e8 100%);
+      border-radius: 0 0 8px 8px;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 14px;
+      color: #333;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .white.active { background: #b8d4ff; transform: translateY(2px); }
+    .black {
+      position: absolute;
+      width: 6.5%;
+      height: 58%;
+      background: linear-gradient(to bottom, #333 0%, #000 100%);
+      border-radius: 0 0 6px 6px;
+      z-index: 2;
+      top: 10px;
+      transform: translateX(-50%);
+    }
+    .black.active { background: #3a6ea5; height: 57%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎹 Piano App</h1>
+    <div>
+      <select id="wave">
+        <option value="triangle">Piano Suave</option>
+        <option value="sine">Flauta / Campana</option>
+        <option value="sawtooth">Sintetizador</option>
+        <option value="square">Retro 8-Bit</option>
+      </select>
+    </div>
+  </header>
+  <div id="piano"></div>
+
+  <script>
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const piano = document.getElementById('piano');
+    const waveSelect = document.getElementById('wave');
+
+    const notes = [
+      { name: 'C4', freq: 261.63, type: 'white' },
+      { name: 'C#4', freq: 277.18, type: 'black', pos: 1 },
+      { name: 'D4', freq: 293.66, type: 'white' },
+      { name: 'D#4', freq: 311.13, type: 'black', pos: 2 },
+      { name: 'E4', freq: 329.63, type: 'white' },
+      { name: 'F4', freq: 349.23, type: 'white' },
+      { name: 'F#4', freq: 369.99, type: 'black', pos: 4 },
+      { name: 'G4', freq: 392.00, type: 'white' },
+      { name: 'G#4', freq: 415.30, type: 'black', pos: 5 },
+      { name: 'A4', freq: 440.00, type: 'white' },
+      { name: 'A#4', freq: 466.16, type: 'black', pos: 6 },
+      { name: 'B4', freq: 493.88, type: 'white' },
+      { name: 'C5', freq: 523.25, type: 'white' }
+    ];
+
+    const whiteCount = notes.filter(n => n.type === 'white').length;
+
+    function playNote(freq, el) {
+      if (ctx.state === 'suspended') ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = waveSelect.value;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.4, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 1.2);
+      el.classList.add('active');
+      setTimeout(() => el.classList.remove('active'), 180);
+    }
+
+    notes.forEach(note => {
+      const key = document.createElement('div');
+      key.className = note.type;
+      if (note.type === 'white') {
+        key.textContent = note.name;
+      } else {
+        key.style.left = `calc(${(note.pos / whiteCount) * 100}% )`;
+      }
+      key.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        playNote(note.freq, key);
+      });
+      piano.appendChild(key);
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
+</body>
+</html>
